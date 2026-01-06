@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Rabinovich Chaos and Passive Control</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h2 { margin-top: 40px; }
+    .plot { width: 100%; height: 500px; margin-bottom: 24px; }
+    /* Small layout for inset */
+    #fig6_block { display:flex; gap:20px; align-items:flex-start; }
+    #fig6 { flex:1; height:500px; }
+    #fig6_inset { width:420px; height:320px; border:1px solid #ddd; padding:6px; background:#fff; }
+    .caption { font-size:90%; color:#333; margin-top:6px; }
+  </style>
+</head>
+<body>
+  <h1>Rabinovich System — Chaos and Passive Control</h1>
+
+  <h2>Fig 4.1 – Uncontrolled Time Series</h2>
+  <div id="fig1" class="plot"></div>
+
+  <h2>Fig 4.2 – Uncontrolled Phase Portrait (x3 vs x2)</h2>
+  <div id="fig2" class="plot"></div>
+
+  <h2>Fig 4.3 – Uncontrolled Phase Portrait (x3 vs x1)</h2>
+  <div id="fig3" class="plot"></div>
+
+  <h2>Fig 4.4 – Uncontrolled Phase Portrait (x2 vs x1)</h2>
+  <div id="fig4" class="plot"></div>
+
+  <h2>Fig 4.5 – Controlled Time Series (x1) (α = 1, 5, 10)</h2>
+  <div id="fig5" class="plot"></div>
+
+  <h2>Fig 4.6 – Controlled Time Series (x2) (α = 1, 5, 10)</h2>
+  <div id="fig6_block">
+    <div id="fig6" ></div>
+    <div id="fig6_inset"></div>
+  </div>
+  <div class="caption">Inset shows a zoomed window around the control activation region to highlight differences in convergence for different α.</div>
+
+  <h2>Fig 4.7 – Controlled Phase Portraits (x3 vs x1)</h2>
+  <div id="fig7" class="plot"></div>
+
+  <h2>Fig 4.8 – Lyapunov Exponents vs Time (λ₁, λ₂, λ₃)</h2>
+  <div id="figLyap" class="plot"></div>
+
+  <script src="rabinovich.js"></script>
+</body>
+</html>

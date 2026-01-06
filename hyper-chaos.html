@@ -1,0 +1,176 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Chen System – Chaos and Hyper-chaos</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h2 { margin-top: 20px; font-size: 16px; }
+    .plot { width: 100%; height: 300px; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Chen System – Chaos and Hyper-chaos</h1>
+
+  <h2>Fig.4.1 – Chaotic Chen Attractor (x vs y vs z)</h2>
+  <div id="fig1" class="plot"></div>
+
+  <h2>Fig.4.2 – Hyper-chaotic Chen Attractor (x vs y vs z)</h2>
+  <div id="fig2" class="plot"></div>
+
+  <h2>Fig.4.3 – Hyper-chaotic Time Series (x, y, z, w)</h2>
+  <div id="fig3" class="plot"></div>
+
+  <h2>Fig.4.4 – Bifurcation Diagram (varying d)</h2>
+  <div id="fig4" class="plot"></div>
+
+  <h2>Fig.4.5 – Lyapunov Spectrum (Hyper-chaotic Chen)</h2>
+  <div id="fig5" class="plot"></div>
+
+  <script>
+  // ======== Helper functions =========
+  function add(a,b){ return a.map((v,i)=>v+b[i]); }
+  function mulScalar(a,s){ return a.map(v=>v*s); }
+  function rk4Step(f, t, y, dt, params) {
+    const k1 = f(t, y, params);
+    const k2 = f(t+dt/2, add(y, mulScalar(k1,dt/2)), params);
+    const k3 = f(t+dt/2, add(y, mulScalar(k2,dt/2)), params);
+    const k4 = f(t+dt, add(y, mulScalar(k3,dt)), params);
+    return add(y, mulScalar(add(add(k1, mulScalar(k2,2)), add(mulScalar(k3,2),k4)), dt/6));
+  }
+
+  // ======== Chen Systems =========
+  // 3D Chaotic Chen
+  function chen3D(t, [x,y,z], p){
+    const {a,b,c} = p;
+    return [
+      a*(y-x),
+      (c-a)*x - x*z + c*y,
+      x*y - b*z
+    ];
+  }
+
+  // 4D Hyper-chaotic Chen (from paper)
+  function chen4D(t, [x,y,z,w], p){
+    const {a,b,c,d,k} = p;
+    return [
+      a*(y-x) + d*w,
+      (c-a)*x - x*z + c*y,
+      x*y - b*z,
+      -x - k*z
+    ];
+  }
+
+  // ======== Simulation =========
+  function simulateChen(f, state, params, tEnd=100, dt=0.01){
+    const steps=Math.floor(tEnd/dt);
+    let t=0;
+    const out={time:[], states:[]};
+    for(let i=0;i<steps;i++){
+      out.time.push(t);
+      out.states.push(state);
+      state=rk4Step(f,t,state,dt,params);
+      t+=dt;
+    }
+    return out;
+  }
+
+  // ======== Lyapunov Exponents (general n-dim) =========
+  function computeLyapunov(f, state, params, n, tEnd=50, dt=0.01){
+    const steps=Math.floor(tEnd/dt);
+    let t=0;
+    let Q=[]; for(let i=0;i<n;i++){ let v=Array(n).fill(0); v[i]=1; Q.push(v); }
+    let le=Array(n).fill(0);
+
+    const gs=(vecs)=>{
+      let u=vecs.map(v=>v.slice());
+      for(let i=0;i<n;i++){
+        for(let j=0;j<i;j++){
+          let dot=u[i].reduce((s,v,k)=>s+v*u[j][k],0);
+          let norm2=u[j].reduce((s,v)=>s+v*v,0);
+          for(let k=0;k<n;k++) u[i][k]-=(dot/norm2)*u[j][k];
+        }
+        let norm=Math.sqrt(u[i].reduce((s,v)=>s+v*v,0));
+        for(let k=0;k<n;k++) u[i][k]/=norm;
+      }
+      return u;
+    };
+
+    for(let i=0;i<steps;i++){
+      state=rk4Step(f,t,state,dt,params);
+
+      // Jacobian numerical approx
+      const eps=1e-6;
+      const J=[];
+      for(let j=0;j<n;j++){
+        let pert=state.slice();
+        pert[j]+=eps;
+        let f1=f(t,state,params);
+        let f2=f(t,pert,params);
+        J.push(f2.map((val,k)=>(val-f1[k])/eps));
+      }
+
+      let newQ=[];
+      for(let v of Q){
+        let prod=Array(n).fill(0);
+        for(let r=0;r<n;r++) for(let c=0;c<n;c++) prod[r]+=J[c][r]*v[c];
+        for(let r=0;r<n;r++) prod[r]=v[r]+dt*prod[r];
+        newQ.push(prod);
+      }
+
+      Q=gs(newQ);
+      for(let j=0;j<n;j++){
+        let norm=Math.sqrt(newQ[j].reduce((s,v)=>s+v*v,0));
+        le[j]+=Math.log(norm);
+      }
+      t+=dt;
+    }
+    return le.map(v=>v/tEnd);
+  }
+
+  // ======== Run Simulations =========
+  const chaotic=simulateChen(chen3D,[1,0,1],{a:35,b:3,c:28},50);
+  const hyper=simulateChen(chen4D,[1,0,1,0.5],{a:35,b:3,c:28,d:0.5,k:7},50);
+
+  // ======== Plotting =========
+  Plotly.newPlot('fig1',[{
+    x:chaotic.states.map(s=>s[0]),
+    y:chaotic.states.map(s=>s[1]),
+    z:chaotic.states.map(s=>s[2]),
+    mode:'lines', type:'scatter3d'
+  }],{title:'Chaotic Chen Attractor', margin:{l:0,r:0,t:30,b:0}});
+
+  Plotly.newPlot('fig2',[{
+    x:hyper.states.map(s=>s[0]),
+    y:hyper.states.map(s=>s[1]),
+    z:hyper.states.map(s=>s[2]),
+    mode:'lines', type:'scatter3d'
+  }],{title:'Hyper-chaotic Chen Attractor', margin:{l:0,r:0,t:30,b:0}});
+
+  Plotly.newPlot('fig3',[
+    {x:hyper.time, y:hyper.states.map(s=>s[0]), name:'x'},
+    {x:hyper.time, y:hyper.states.map(s=>s[1]), name:'y'},
+    {x:hyper.time, y:hyper.states.map(s=>s[2]), name:'z'},
+    {x:hyper.time, y:hyper.states.map(s=>s[3]), name:'w'}
+  ],{title:'Hyper-chaotic Time Series', margin:{l:40,r:10,t:30,b:40}});
+
+  // Bifurcation diagram: vary parameter d
+  const bifurc=[];
+  for(let d=0; d<=1; d+=0.05){
+    let traj=simulateChen(chen4D,[1,0,1,0.5],{a:35,b:3,c:28,d,k:7},100);
+    let slice=traj.states.slice(-200).map(s=>s[0]);
+    for(let val of slice) bifurc.push({x:d,y:val});
+  }
+  Plotly.newPlot('fig4',[{
+    x:bifurc.map(p=>p.x), y:bifurc.map(p=>p.y), mode:'markers', marker:{size:2}
+  }],{title:'Bifurcation Diagram (d vs x)', margin:{l:40,r:10,t:30,b:40}});
+
+  // Lyapunov spectrum (hyper-chaotic)
+  const leHyper=computeLyapunov(chen4D,[1,0,1,0.5],{a:35,b:3,c:28,d:0.5,k:7},4,30,0.01);
+  Plotly.newPlot('fig5',[{
+    x:[1,2,3,4], y:leHyper, type:'bar'
+  }],{title:'Lyapunov Spectrum (Hyper-chaotic Chen)', margin:{l:40,r:10,t:30,b:40}});
+  </script>
+</body>
+</html>
